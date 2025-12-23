@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PROTOCOLO THARK'NOK - TERMINAL</title>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Share+Tech+Mono&display=swap');
+
+        :root { 
+            --neon: #00e5ff; 
+            --rayo: #00ff66; 
+            --alert: #ff003c; 
+        }
+
+        body { 
+            margin: 0; background: #000; color: var(--neon); 
+            font-family: 'Share Tech Mono', monospace; overflow: hidden; 
+        }
+
+        #terminal-final { 
+            position: relative; width: 100vw; height: 100vh; 
+            display: flex; justify-content: center; align-items: center; 
+            background: radial-gradient(circle at center, #001015 0%, #000 100%);
+        }
+
+        .screen { display: none; flex-direction: column; align-items: center; width: 100%; z-index: 10; }
+        .screen.active { display: flex; }
+
+        .cyber-box { 
+            background: rgba(0, 5, 10, 0.95); border: 1px solid var(--neon); 
+            padding: 30px; width: 90%; max-width: 500px; 
+            box-shadow: inset 0 0 20px rgba(0,229,255,0.2), 0 0 15px var(--neon);
+            text-align: center; position: relative;
+        }
+
+        /* RAYO Y EXPLOSIÓN */
+        #mega-bolt { 
+            position: fixed; top: 0; width: 80px; height: 100%; 
+            background: #fff; box-shadow: 0 0 60px var(--rayo), 0 0 120px #fff; 
+            opacity: 0; z-index: 100; pointer-events: none; 
+        }
+        .bolt-anim { animation: lightning 0.4s ease-out; }
+        @keyframes lightning { 
+            0% { opacity: 0; transform: scaleX(0.1); } 
+            50% { opacity: 1; transform: scaleX(1.8); } 
+            100% { opacity: 0; } 
+        }
+
+        #explosion-ring { 
+            position: fixed; border: 6px solid var(--rayo); border-radius: 50%; 
+            width: 10px; height: 10px; opacity: 0; z-index: 99; 
+            pointer-events: none; top: 50%; left: 50%; transform: translate(-50%, -50%); 
+        }
+        .explode { animation: shockwave 0.6s ease-out; }
+        @keyframes shockwave { 
+            0% { width: 0; height: 0; opacity: 1; border-width: 20px; } 
+            100% { width: 200vw; height: 200vw; opacity: 0; border-width: 2px; } 
+        }
+
+        /* ERROR Y SACUDIDA */
+        #error-screen { 
+            position: fixed; inset: 0; background: rgba(255, 0, 60, 0.85); 
+            display: none; flex-direction: column; justify-content: center; 
+            align-items: center; z-index: 1000;
+        }
+        .shake { animation: shock 0.4s linear; }
+        @keyframes shock {
+            0% { transform: translate(0,0); }
+            25% { transform: translate(-15px, 15px); }
+            50% { transform: translate(15px, -15px); }
+            100% { transform: translate(0,0); }
+        }
+
+        /* INTERFAZ */
+        .glitch-title { font-family: 'Orbitron'; font-size: 2rem; text-shadow: 2px 2px var(--alert); text-transform: uppercase; }
+        .final-score-hex { font-size: 5rem; color: var(--rayo); font-family: 'Orbitron'; margin: 20px 0; text-shadow: 0 0 30px var(--rayo); }
+        
+        input { 
+            width: 80%; background: #000; border: 1px solid var(--neon); 
+            color: #fff; padding: 12px; margin: 20px 0; text-align: center; font-family: 'Share Tech Mono';
+        }
+
+        .btn-neon { 
+            background: none; border: 1px solid var(--neon); color: var(--neon); 
+            padding: 15px; width: 100%; cursor: pointer; font-family: 'Orbitron'; margin-top: 10px;
+        }
+        .btn-neon:hover { background: var(--neon); color: #000; box-shadow: 0 0 20px var(--neon); }
+
+        .option-btn { 
+            width: 100%; background: rgba(255,255,255,0.05); border: 1px solid #333; 
+            color: #fff; padding: 12px; margin-top: 10px; cursor: pointer; text-align: left;
+        }
+        .option-btn:hover { border-color: var(--neon); background: rgba(0, 229, 255, 0.1); }
+
+        .progress-bar { background: #111; height: 6px; width: 100%; margin: 15px 0; }
+        #progress-fill { height: 100%; background: var(--neon); width: 0%; transition: 0.3s; }
+
+        .leaderboard-table { width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 0.8rem; }
+        .leaderboard-table th { color: var(--neon); border-bottom: 2px solid var(--neon); padding: 8px; }
+        .leaderboard-table td { padding: 8px; border-bottom: 1px solid #111; color: #fff; }
+
+        .scanlines { position: fixed; inset: 0; background: linear-gradient(to bottom, transparent 50%, rgba(0,0,0,0.1) 51%); background-size: 100% 4px; pointer-events: none; z-index: 20; }
+        .glitch-text { font-family: 'Orbitron'; font-size: 2.5rem; color: #fff; text-shadow: 2px 2px #000; }
+    </style>
+</head>
+<body>
+
+    <div id="terminal-final">
+        <audio id="bg-music" loop><source src="https://www.soundhelix.com/examples/mp3/SoundHelix-Song-16.mp3" type="audio/mpeg"></audio>
+        <audio id="correct-sfx"><source src="https://assets.mixkit.co/sfx/preview/mixkit-heavy-thunder-strike-2995.mp3" type="audio/mpeg"></audio>
+        <audio id="wrong-sfx"><source src="https://assets.mixkit.co/sfx/preview/mixkit-sci-fi-power-down-error-1037.mp3" type="audio/mpeg"></audio>
+        <audio id="count-sfx"><source src="https://assets.mixkit.co/sfx/preview/mixkit-digital-computer-beep-alert-230.mp3" type="audio/mpeg"></audio>
+
+        <div id="mega-bolt"></div>
+        <div id="explosion-ring"></div>
+        <div id="error-screen"><div class="glitch-text">SISTEMA CORRUPTO</div></div>
+        <div class="scanlines"></div>
+
+        <div id="intro" class="screen active">
+            <div class="cyber-box">
+                <h1 class="glitch-title">PROTOCOLO THARK'NOK</h1>
+                <input type="text" id="username" placeholder="IDENTIFÍCATE..." maxlength="12">
+                <button class="btn-neon" id="activate-audio-btn">SINCRONIZAR AUDIO</button>
+                <button class="btn-neon" id="start-btn" style="display: none;">INICIAR EXAMEN</button>
+            </div>
+        </div>
+
+        <div id="quiz-screen" class="screen">
+            <div class="cyber-box">
+                <div class="box-header">UNIDAD <span id="q-num">01</span> / 22</div>
+                <div class="progress-bar"><div id="progress-fill"></div></div>
+                <h2 id="question-text" style="font-size: 1.2rem; margin: 20px 0;">---</h2>
+                <div id="options-container"></div>
+            </div>
+        </div>
+
+        <div id="result-screen" class="screen">
+            <div class="cyber-box">
+                <h1 class="glitch-title">ANÁLISIS FINAL</h1>
+                <div class="final-score-hex"><span id="counter-score">0</span><small>/22</small></div>
+                <table class="leaderboard-table">
+                    <thead><tr><th>GUERRERO</th><th>✅</th><th>❌</th><th>NOTA</th></tr></thead>
+                    <tbody id="leaderboard-list"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div id="locked-screen" class="screen">
+            <div class="cyber-box">
+                <h1 class="glitch-title">ACCESO DENEGADO</h1>
+                <p style="color:var(--alert); margin: 15px 0;">Tu esencia ya ha sido registrada por la Orden.</p>
+                <table class="leaderboard-table">
+                    <thead><tr><th>GUERRERO</th><th>✅</th><th>❌</th><th>NOTA</th></tr></thead>
+                    <tbody id="locked-leaderboard-list"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getFirestore, collection, addDoc, query, orderBy, limit, getDocs } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyCERiTU-FbDnjNJ9Nx1VU_j_fdcpwFlfo4",
+            authDomain: "examen-cronicas-del-anime.firebaseapp.com",
+            projectId: "examen-cronicas-del-anime",
+            storageBucket: "examen-cronicas-del-anime.firebasestorage.app",
+            messagingSenderId: "649116953048",
+            appId: "1:649116953048:web:f1713eb36e7dc352772aad"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        const bgMusic = document.getElementById('bg-music');
+        const correctSfx = document.getElementById('correct-sfx');
+        const wrongSfx = document.getElementById('wrong-sfx');
+        const countSfx = document.getElementById('count-sfx');
+
+        let current = 0; 
+        let score = 0;
+
+        const questions = [
+            { q: "¿El multiverso se ha recuperado realmente?", a: ["SÍ", "NO"], c: 1 },
+            { q: "¿Cuánto tiempo de 'falsa calma' ha pasado?", a: ["200 AÑOS", "20 AÑOS"], c: 1 },
+            { q: "¿En qué mundos impacta el rayo verde?", a: ["EN TODOS", "EN NINGUNO"], c: 0 },
+            { q: "¿A cuántos héroes se les pone el brazalete?", a: ["A LOS 6 ELEGIDOS", "SOLO A GOKU"], c: 0 },
+            { q: "¿Qué causan sus energías al encontrarse?", a: ["PAZ", "INTERFERENCIAS"], c: 1 },
+            { q: "¿Dónde se encuentran?", a: ["UNA ISLA", "UNA PLAYA"], c: 0 },
+            { q: "¿Qué hace Saitama para encontrar la base?", a: ["GOLPEA", "BOSTEZA"], c: 1 },
+            { q: "¿Cómo reaccionaron los héroes?", a: ["CON INDIFERENCIA", "SORPRENDIDOS"], c: 1 },
+            { q: "¿Cómo eran las escaleras?", a: ["NORMALES", "ESPIRAL Y LARGAS"], c: 1 },
+            { q: "¿Qué dio el aumento del 400% de fuerza?", a: ["COMIDA", "SANTUARIO Y BRAZALETES"], c: 1 },
+            { q: "¿Qué hay al final de la subida?", a: ["LA SOMBRA EN EL TRONO", "UN TESORO"], c: 0 },
+            { q: "¿Quién fue derrotado primero?", a: ["GOKU", "LUFFY"], c: 0 },
+            { q: "¿Quién salva a los héroes?", a: ["EL ESPADACHÍN MISTERIOSO", "VEGETA"], c: 0 },
+            { q: "¿Qué hace para derrotarlo?", a: ["TAJO DE LUZ PERFECTO", "UN CAÑÓN"], c: 0 },
+            { q: "¿Cuál es la llave de la puerta colosal?", a: ["ADN Y ENERGÍA", "UNA LLAVE FÍSICA"], c: 0 },
+            { q: "¿Qué hay tras la puerta gigante?", a: ["UN VACÍO", "UN GIGANTE PLANETARIO"], c: 1 },
+            { q: "¿Quién es Thark'nok?", a: ["EL CREADOR", "UN VILLANO COMÚN"], c: 0 },
+            { q: "¿Cuál es su objetivo final?", a: ["DOMINAR", "REINICIO TOTAL"], c: 1 },
+            { q: "¿A dónde van a entrenar?", a: ["AL ESPACIO", "VALLE DE LA ESENCIA"], c: 1 },
+            { q: "¿Qué advierte el guía sobre Thark'nok?", a: ["NO TIENE COMPASIÓN", "ES DÉBIL"], c: 0 },
+            { q: "¿Qué protocolo muestra la carga final?", a: ["ERROR", "TRASCENDENCIA"], c: 1 },
+            { q: "¿Qué hay que hacer al final del terminal?", a: ["CERRAR", "REINICIAR"], c: 1 }
+        ];
+
+        window.onload = () => {
+            if (localStorage.getItem('tharknok_final_v1')) {
+                document.getElementById('intro').classList.remove('active');
+                document.getElementById('locked-screen').classList.add('active');
+                renderLeaderboard('locked-leaderboard-list');
+            }
+        };
+
+        document.getElementById('activate-audio-btn').onclick = () => {
+            bgMusic.play();
+            bgMusic.volume = 0.4;
+            document.getElementById('activate-audio-btn').style.display = 'none';
+            document.getElementById('start-btn').style.display = 'block';
+        };
+
+        document.getElementById('start-btn').onclick = () => {
+            document.getElementById('intro').classList.remove('active');
+            document.getElementById('quiz-screen').classList.add('active');
+            loadQuestion();
+        };
+
+        function loadQuestion() {
+            const data = questions[current];
+            document.getElementById('q-num').innerText = (current + 1).toString().padStart(2, '0');
+            document.getElementById('question-text').innerText = data.q;
+            document.getElementById('progress-fill').style.width = ((current + 1) / 22 * 100) + "%";
+            
+            const container = document.getElementById('options-container');
+            container.innerHTML = '';
+            data.a.forEach((opt, i) => {
+                const b = document.createElement('button');
+                b.className = 'option-btn';
+                b.innerText = opt;
+                b.onclick = () => verify(i === data.c);
+                container.appendChild(b);
+            });
+        }
+
+        async function verify(correct) {
+            const btns = document.querySelectorAll('.option-btn');
+            btns.forEach(b => b.disabled = true);
+
+            if (correct) {
+                score++;
+                correctSfx.currentTime = 0; correctSfx.play();
+                const bolt = document.getElementById('mega-bolt');
+                const ring = document.getElementById('explosion-ring');
+                bolt.style.left = (Math.random() * 60 + 20) + "%";
+                bolt.classList.add('bolt-anim');
+                ring.classList.add('explode');
+                setTimeout(() => { bolt.classList.remove('bolt-anim'); ring.classList.remove('explode'); }, 600);
+            } else {
+                wrongSfx.currentTime = 0; wrongSfx.play();
+                const err = document.getElementById('error-screen');
+                err.style.display = 'flex';
+                document.body.classList.add('shake');
+                setTimeout(() => { err.style.display = 'none'; document.body.classList.remove('shake'); }, 800);
+            }
+
+            current++;
+            setTimeout(() => {
+                if (current < 22) loadQuestion();
+                else finish();
+            }, 1000);
+        }
+
+        async function finish() {
+            bgMusic.pause();
+            localStorage.setItem('tharknok_final_v1', 'true');
+            document.getElementById('quiz-screen').classList.remove('active');
+            document.getElementById('result-screen').classList.add('active');
+            
+            let count = 0;
+            const scoreDisplay = document.getElementById('counter-score');
+            if (score > 0) {
+                let timer = setInterval(() => {
+                    count++;
+                    scoreDisplay.innerText = count;
+                    countSfx.currentTime = 0; countSfx.play();
+                    if (count >= score) clearInterval(timer);
+                }, 120);
+            }
+
+            const user = document.getElementById('username').value || "GUERRERO";
+            const fallos = 22 - score;
+            const notaNum = (score / 22) * 10;
+
+            await addDoc(collection(db, "ranking_global"), { 
+                nombre: user, aciertos: score, fallos: fallos, nota: notaNum, timestamp: new Date() 
+            });
+            renderLeaderboard('leaderboard-list');
+        }
+
+        async function renderLeaderboard(id) {
+            const q = query(collection(db, "ranking_global"), orderBy("nota", "desc"), limit(10));
+            const snap = await getDocs(q);
+            const list = document.getElementById(id);
+            list.innerHTML = "";
+            snap.forEach(doc => {
+                const r = doc.data();
+                list.innerHTML += `<tr><td>${r.nombre}</td><td>${r.aciertos}</td><td>${r.fallos}</td><td>${Number(r.nota).toFixed(1)}</td></tr>`;
+            });
+        }
+    </script>
+</body>
+</html>
